@@ -23,6 +23,28 @@ Treat SEO, GEO, LLMO, answer-engine optimization, and AI Search as overlapping l
 8. Keep the client-facing audit concise. Show what exists, where the gap is, why it matters, and what to do.
 9. Finish with a visually verified client PDF unless the user explicitly requests analysis only or a different final format. Do not stop at working notes, Markdown, or DOCX.
 
+## Report identity: SoftwareHut
+
+The default client edition is issued by **SoftwareHut**. Use the bundled renderer's
+`--brand softwarehut` profile: black/white with orange accents, SoftwareHut logo and
+the approved contact footer on every page, including the cover. The cover must prominently
+name the audited client and show a real image from that client's website (photo, product
+visual or a verified browser screenshot). SoftwareHut is the publisher, not automatically
+the audited entity. See [client PDF specification](references/client-pdf-spec.md).
+
+Before rendering, inspect the client's homepage and relevant assets, select and visually
+check the cover image, and record its source URL and retrieval date. A typographic cover
+is an exception only when the user requests it or suitable controlled material cannot be
+obtained after an actual attempt. Record that concrete reason; personal preference, time
+saving or failure to look for an image are not valid fallback reasons. Never use an unrelated
+photo or another client's asset. A client's logo alone does not replace the cover image.
+
+Keep branding in the shared renderer and packaged assets, not an audit-specific monkey patch
+or post-processing script. Finalize the branded PDF itself after complete visual QA. Deliver
+it using a descriptive name such as `<Client> — Audyt SEO GEO i AI Search.pdf`; preserve the
+immutable finalized edition and verify identical bytes when creating the delivery copy.
+The legacy `--brand editorial-v1` profile is only for an explicitly requested unbranded edition.
+
 ## Bundled audit engine
 
 This repository includes a deterministic Python engine for bounded public collection, canonical
@@ -300,6 +322,9 @@ Prevent “seasonally closed” from being interpreted as abandoned or permanent
 
 ### 9. Run a reproducible AI Search benchmark
 
+Before collecting answers, read [measurement protocol](references/measurement-protocol.md)
+for repeated trials, personalization controls, denominators and recommendation coding.
+
 Benchmark only systems, accounts, modes, locales, and web states that can actually be accessed. Never simulate an unavailable product or imply exhaustive coverage.
 
 Build prompt families appropriate to the buying journey:
@@ -367,11 +392,14 @@ Client_AI_Search_SEO_Audit_LANG.md
 Client_SEO_GEO_Evidence_Working_Audit.md   # when useful
 ```
 
-Use a client-controlled hero image when available and record its source. Otherwise use the restrained typographic cover. Never use an unrelated image only for decoration.
+Use a client-controlled hero image when available and record its source. Use a typographic cover only under the documented exception above. Never use an unrelated image only for decoration.
 
 Render every PDF page to images and inspect the complete document. Correct clipping, overflow, broken tables, missing glyphs, internal tokens, weak page rhythm, sparse pages, accidental blank pages, and unreadable sources before delivery.
 
 ## Measurement plan
+
+Use [measurement protocol](references/measurement-protocol.md) when interpreting bot logs,
+AI referral sessions or benchmark results. Keep observed access separate from answer inclusion.
 
 Separate controllable leading indicators from outcome indicators. Choose only metrics supported by available data.
 
@@ -380,10 +408,10 @@ Separate controllable leading indicators from outcome indicators. Choose only me
 **Outcome indicators** may include organic impressions/clicks, non-branded discovery, local visibility, relevant referring sources, review-theme consistency, AI mention rate across the fixed prompt set, factual accuracy, citation/source mix, and share of tested prompts.
 
 For Google AI visibility, use the optional Generative AI performance report for supported
-impressions, with report provenance, aggregation, PT dates, and export limitations. It overlaps
+impressions, clicks and derived CTR, with report provenance, aggregation, PT dates, and export limitations. It overlaps
 with ordinary Web reporting; never add the two totals. Missing report access is not zero
-visibility, and exported placeholder zeros require source verification. Do not invent AI clicks,
-CTR, rankings, or query data. Follow [Google measurement rules](references/google-search.md).
+visibility, and exported placeholder zeros require source verification. Derive CTR from matching total clicks / total impressions, never mean row percentages.
+Do not invent rankings, query data or separate AI Overviews/AI Mode totals. Follow [Google measurement rules](references/google-search.md).
 Keep conversions, revenue, and user-level records outside this visibility-only workflow.
 
 Record baseline, data source, query or prompt set, date range, segment, season, target direction, review cadence, and owner. Use season-adjusted and market/language-specific comparisons. Treat AI benchmark metrics as directional samples, not guaranteed causal outcomes.
@@ -447,6 +475,8 @@ Before delivery, verify all of the following:
 - No tactic is presented as a universal AI visibility switch.
 - The client edition is within the agreed page range or has a justified appendix.
 - The final PDF and its concise editable source both exist.
+- The cover names the audited client and contains its verified image, or a substantiated explicit exception.
+- SoftwareHut branding, logo and approved contact footer appear on every page; the branded bytes pass finalization.
 - PDF metadata, A4 size, page count, font embedding, and text extraction were checked.
 - Every page was rendered and visually inspected after the latest edit.
 - The cover, densest table, roadmap, owner questions, and sources were inspected at full resolution.

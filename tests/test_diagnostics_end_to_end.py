@@ -648,7 +648,8 @@ def build_synthetic_delivery(work, locale, *, python=None, installed=False):
     assert quote in source.read_text()
     assert rendered_quote in text and "\ufffd" not in text
     assert ("AUDYT WIDOCZNOŚCI CYFROWEJ" if locale == "pl" else "DIGITAL VISIBILITY AUDIT") in text
-    assert len(reader.pages[0].images) == 1
+    assert len(reader.pages[0].images) == 2  # Client hero and SoftwareHut logo.
+    assert all("maciej.szymczuk@softwarehut.com" in page.extract_text() for page in reader.pages)
     assert reader.metadata["/ClientEditionLocale"] == locale
     assert reader.metadata["/ClientEditionHeroSHA256"] == digest(hero)
     assert reader.metadata["/ClientEditionSourceSHA256"] == digest(source)

@@ -535,12 +535,14 @@
     },
     {
       "item_id": "google_search_generative_ai",
-      "title": "Google Search generative AI impressions",
+      "title": "Google Search generative AI clicks, impressions and CTR",
       "source": "Google Search Console",
       "exact_report": "Generative AI performance report (Search)",
       "date_range": "Available comparison period; dates in Pacific Time (America/Los_Angeles)",
       "metrics": [
-        "Impressions only"
+        "Clicks",
+        "Impressions",
+        "CTR (cross-check; calculated from count totals)"
       ],
       "dimensions": [
         "Page",
@@ -556,11 +558,11 @@
         "CSV",
         "XLSX"
       ],
-      "rationale": "Measures reported AI Overviews and AI Mode impressions; these are included in general Web, so never add the totals.",
+      "rationale": "Measures Search AI clicks and impressions, already included in Web; never add the totals.",
       "export_instructions": [
         "State property, report identity, search type, aggregation scope, filters, dates and export limitations.",
         "Exported zeros may represent unavailable ~ or - values. Supply UI context; normalize uncertain zeros to UNKNOWN without numeric points.",
-        "Do not infer AI clicks, CTR, position or query metrics from this report."
+        "Supply matching clicks and impressions for full monthly periods, with the same filters and aggregation. CTR is derived from totals, never averaged. No query, position or separate AI surface metrics."
       ],
       "anonymization": "Remove query or page rows that contain personal information before supplying the export.",
       "condition": "Optional when the report exists; absence or insufficient impressions is not zero performance.",

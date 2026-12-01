@@ -168,6 +168,8 @@ def render_edition(tmp_path: Path, *, locale: str = "en", hero: bool = True):
         str(ROOT / "scripts/render_client_pdf.py"),
         str(source),
         str(output),
+        "--brand",
+        "editorial-v1",
         "--client",
         "Example Studio",
         "--date",
@@ -273,6 +275,8 @@ Source: https://example.com/hotel
             str(output),
             "--client",
             "Example Lakeside Hotel",
+            "--no-hero-reason",
+            "Explicit synthetic typography test",
             "--date",
             "2026-08-31",
         ],
@@ -295,3 +299,33 @@ Source: https://example.com/hotel
     text = "\n".join(page.extract_text() or "" for page in reader.pages).casefold()
     assert "Example Lakeside Hotel".casefold() in text
     assert "Executive decision".casefold() in text
+
+
+@pytest.mark.parametrize("locale", ["pl", "en"])
+def test_softwarehut_default_brands_every_page_and_keeps_client_hero(tmp_path, locale):
+    _, source, output, hero, command = render_edition(tmp_path, locale=locale)
+    index = command.index("--brand")
+    del command[index : index + 2]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    pdf = PdfReader(output)
+    assert pdf.metadata["/ClientEditionBrand"] == "softwarehut"
+    assert pdf.metadata.author == "SoftwareHut"
+    assert pdf.metadata["/ClientEditionHeroSHA256"] == hashlib.sha256(hero.read_bytes()).hexdigest()
+    assert len(pdf.pages[0].images) == 2  # Audited-client hero and publisher logo.
+    assert "Example Studio" in pdf.pages[0].extract_text()
+    for page in pdf.pages:
+        assert "maciej.szymczuk@softwarehut.com" in page.extract_text()
+        assert len(page.images) >= 1
+    first = output.read_bytes()
+    assert subprocess.run(command, capture_output=True).returncode == 0
+    assert output.read_bytes() == first
+
+
+def test_cover_choice_is_required(tmp_path):
+    _, _, output, _, command = render_edition(tmp_path)
+    output.unlink()
+    command = command[: command.index("--hero")]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert not output.exists()

@@ -1,6 +1,6 @@
 # Google SEO and AI Search checks
 
-Verified: 2026-11-09. Recheck the owning documentation when auditing changing
+Measurement section verified: 2026-12-01; other sections last verified: 2026-11-09. Recheck the owning documentation when auditing changing
 features. These rules apply to Google Search, not automatically to other AI systems.
 
 ## Eligibility and owner evidence
@@ -93,13 +93,13 @@ Sources: [JavaScript](https://developers.google.com/search/docs/crawling-indexin
 ## Measurement and normalization
 
 Use the optional Generative AI performance report (Search) for documented
-impressions. Retain source report identity, property, filters, date range, PT time
-zone, search type (text-based/multimodal) and aggregation basis. Do not label its
-impressions as clicks, CTR, positions, queries or separate AIO/AI Mode measurements.
+impressions, clicks and CTR. Retain source report identity, property, filters, date range, PT time
+zone, search type (text-based/multimodal) and aggregation basis. Keep clicks and impressions distinct; CTR is clicks divided by impressions. Do not infer
+positions, queries or separate AIO/AI Mode measurements. Gemini and Search Labs are excluded.
 Discover has a separate report; do not mix it into this Search series.
 
 The chart aggregates by property; page tables aggregate by page. Do not reconcile
-the two by summing rows blindly. Generative impressions are included in ordinary
+the two by summing rows blindly. Generative clicks and impressions are included in ordinary
 Web data, so preserve separate series and never add them into a combined total.
 Mark partial coverage and preliminary periods explicitly. Missing report access
 or insufficient impressions are unknown, not measured zero. Exported ~ or -
@@ -115,7 +115,8 @@ of coercing a report into ordinary Web data.
 
 The current engine accepts monthly aggregate points through the existing
 `normalized-intake.json` visibility workflow. Use metric
-`gsc.generative_ai.impressions`, unit `impressions`, source report type
+`gsc.generative_ai.impressions` (unit `impressions`) and `gsc.generative_ai.clicks`
+(unit `clicks`), source report type
 `generative-ai-performance`, and explicit source filters:
 
 ```text
@@ -125,6 +126,20 @@ timezone=America/Los_Angeles
 report_scope=property                 # or page, matching the actual aggregation
 zero_semantics=observed               # only after verifying any supplied numeric zeros
 ```
+
+Normalize clicks and impressions from the same export into separate series with identical
+source ID, filters, dimensions, segments, coverage and monthly periods. The engine derives
+`gsc.generative_ai.ctr` (percent) as 100 * sum(clicks) / sum(impressions); never average
+row/month CTR percentages or import standalone CTR percentages. Retain exported CTR only
+as a normalization cross-check, allowing display rounding. Missing/incompatible counts or
+zero total impressions produce UNKNOWN CTR, not zero. Duplicate matching denominators and
+clicks exceeding matching impressions are rejected. Partial counts remain PARTIAL.
+
+For before/after comparisons, use stable metric IDs, equal-length non-overlapping windows,
+the same property, search type, filters, timezone and aggregation; account for seasonality.
+CTR absolute changes are percentage points; relative changes are percentages. Different
+filters or incomplete evidence must not become a causal claim. Existing impressions-only
+snapshots remain valid and do not acquire invented historic clicks or CTR.
 
 Do not import daily rows as monthly points. Preserve ordinary source provenance,
 date range, coverage and confidence. Query dimensions are not supported by this

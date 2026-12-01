@@ -306,6 +306,8 @@ inert HTTP(S) URLs without credentials; `citations_complete: false` means an emp
 unknown citation coverage, not zero citations. Missing responses remain untested.
 
 One response per prompt/setup/run is allowed. Repeated observations create separate runs.
+Follow [measurement protocol](measurement-protocol.md) for the repetition plan and review
+annotations. Do not add unsupported fields to normalized intake or overwrite earlier trials.
 Mentions and domain citations have separate denominators; coverage includes the full frozen
 pack. A completed grounded answer with no brand mention may count as a measured zero; missing
 or ungrounded answers do not. Confidence describes only the observed sample.

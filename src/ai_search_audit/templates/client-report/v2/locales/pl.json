@@ -246,5 +246,7 @@
     "exclude": "Wyłączony",
     "inherit": "Dziedziczony",
     "unknown": "Nieznany"
-  }
+  },
+  "generative_ai_clicks": "Kliknięcia generatywnego AI Google Search (zawarte w Web; nie sumować)",
+  "generative_ai_ctr": "CTR Google Search AI (iloraz zgodnych sum kliknięć i wyświetleń)"
 }
