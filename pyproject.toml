@@ -41,12 +41,13 @@ include = [
   "/SKILL.md", "/README.md", "/CHANGELOG.md", "/LICENSE", "/LICENSES/**",
   "/SECURITY.md", "/CONTRIBUTING.md", "/pyproject.toml", "/.gitignore",
   "/.github/workflows/*.yml", "/agents/**", "/fixtures/**", "/knowledge/**",
-  "/references/**", "/scripts/*.py", "/src/ai_search_audit/**", "/tests/*.py",
+  "/references/**", "/scripts/*.py", "/scripts/branding/**", "/src/ai_search_audit/**", "/tests/*.py",
 ]
 exclude = ["**/__pycache__/**", "**/*.pyc", "**/*.pdf", "**/*.csv", "**/*.xlsx"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "scripts/render_client_pdf.py" = "ai_search_audit/assets/render_client_pdf.py"
+"scripts/branding" = "ai_search_audit/assets/branding"
 "knowledge" = "ai_search_audit/knowledge_registry"
 "LICENSES/OFL-NotoSans.txt" = "ai_search_audit/licenses/OFL-NotoSans.txt"
 "LICENSES/geo-optimizer-attribution.md" = "ai_search_audit/licenses/geo-optimizer-attribution.md"

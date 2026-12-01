@@ -51,6 +51,7 @@ def test_wheel_contains_project_models_report_assets_and_font_license(
     assert "ai_search_audit/project_models.py" in names
     assert "ai_search_audit/project_store.py" in names
     assert "ai_search_audit/assets/render_client_pdf.py" in names
+    assert "ai_search_audit/assets/branding/softwarehut-logo.png" in names
     assert "ai_search_audit/client_delivery.py" in names
     assert any(name.endswith("NotoSans-Variable.ttf") for name in names)
     assert any(name.endswith("OFL-NotoSans.txt") for name in names)

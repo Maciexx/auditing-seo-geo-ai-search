@@ -7,7 +7,7 @@
     <tbody>
     {% for metric in data.measurement.metrics %}
       <tr>
-        <td><strong>{{ t.generative_ai_impressions if metric.metric == "gsc.generative_ai.impressions" else metric.metric }}</strong><br><span class="muted-detail">{{ metric.metric_id }}</span></td>
+        <td><strong>{{ t["generative_ai_" + metric.metric.split(".")[-1]] if metric.metric.startswith("gsc.generative_ai.") else metric.metric }}</strong><br><span class="muted-detail">{{ metric.metric_id }}</span></td>
         <td><span class="state state-{{ metric.state.value | lower }}">{{ t.states[metric.state.value] }}</span></td>
         <td>
           {% if metric.state.value in ["AVAILABLE", "PARTIAL"] %}{{ metric.value | format_number }} {{ metric.unit }}{% else %}{{ t.not_numeric }}{% endif %}

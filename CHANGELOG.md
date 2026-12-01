@@ -65,3 +65,12 @@
 - Added versioned AI Prompt Packs and optional observation import.
 - Added installed-skill-first Anti-Slop orchestration, deterministic fallback, protected claims, Claim Guard, and evidence validation.
 - Added structured JSON/JSONL/CSV report artifacts and a synthetic hotel golden fixture.
+
+## 2026-12-01 — Google AI measurement and SoftwareHut client edition
+
+- Import Search generative AI clicks alongside impressions; derive CTR from matching
+  count totals with unknown/partial handling and source revalidation.
+- Extend PL/EN data requests and report labels; preserve Web overlap and export-zero controls.
+- Include the updated repeated-trial measurement protocol.
+- Default client PDFs to SoftwareHut branding, approved contact details and a verified
+  client-site cover image; package the logo and validate branded finalization.

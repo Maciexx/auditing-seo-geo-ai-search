@@ -54,6 +54,45 @@ TEXT = colors.HexColor("#2E3331")
 MUTED = colors.HexColor("#68706C")
 GRID = colors.HexColor("#D5D8D4")
 
+BRAND_LOGO = Path(__file__).resolve().parent / "branding/softwarehut-logo.png"
+
+
+def configure_brand(brand: str) -> None:
+    if brand == "softwarehut":
+        palette = {
+            "FOREST": "#000000",
+            "FOREST_LIGHT": "#333333",
+            "GOLD": "#EA5527",
+            "IVORY": "#FFFFFF",
+            "WARM_WHITE": "#FFFFFF",
+            "PALE_GREEN": "#F2F2F2",
+            "PALE_RED": "#F6E9E6",
+            "TEXT": "#333333",
+            "MUTED": "#737373",
+            "GRID": "#D9D9D9",
+        }
+        for name, value in palette.items():
+            globals()[name] = colors.HexColor(value)
+
+
+def draw_brand_footer(canvas, fonts, date, version, page):
+    canvas.saveState()
+    canvas.setStrokeColor(GOLD)
+    canvas.line(39, 57, PAGE_WIDTH - 39, 57)
+    canvas.setFillColor(TEXT)
+    canvas.setFont(fonts["sans_bold"], 7)
+    canvas.drawString(39, 43, "Maciej Szymczuk | Managing Partner")
+    canvas.setFont(fonts["sans"], 6.6)
+    canvas.drawString(39, 31, "+1 929 262 9149 | maciej.szymczuk@softwarehut.com")
+    canvas.drawString(39, 19, f"softwarehut.com | {date} | {version} | {page}")
+    logo = ImageReader(str(BRAND_LOGO))
+    width, height = logo.getSize()
+    canvas.drawImage(
+        logo, PAGE_WIDTH - 165, 22, width=126, height=126 * height / width, mask="auto"
+    )
+    canvas.restoreState()
+
+
 LABELS = {
     "pl": {
         "cover": "AUDYT WIDOCZNOŚCI CYFROWEJ",
@@ -161,7 +200,7 @@ def inline_markup(value: str, fonts: dict[str, str]) -> str:
     def hold_link(match: re.Match[str]) -> str:
         label = html.escape(strip_markdown(match.group(1)))
         url = html.escape(match.group(2), quote=True)
-        tokens.append(f'<link href="{url}" color="#2A5B4E">{label}</link>')
+        tokens.append(f'<link href="{url}" color="{FOREST_LIGHT.hexval()}">{label}</link>')
         return f"@@TOKEN{len(tokens) - 1}@@"
 
     value = re.sub(r"\[([^]]+)]\((https?://[^)]+)\)", hold_link, value)
@@ -262,7 +301,8 @@ def literal_paragraph_markup(line: str) -> str:
             chunks.append(literal_inline_text(text[position:end]))
             label = f" [{source + 1}]"
         chunks.append(
-            f'<link href="{html.escape(urls[source], quote=True)}" color="#2A5B4E">{label}</link>'
+            f'<link href="{html.escape(urls[source], quote=True)}" '
+            f'color="{FOREST_LIGHT.hexval()}">{label}</link>'
         )
         position = end
     chunks.extend([literal_inline_text(text[position:]), '"'])
@@ -419,6 +459,7 @@ class CoverPage(Flowable):
         fonts: dict[str, str],
         styles: dict[str, ParagraphStyle],
         locale: str = "pl",
+        brand: str = "editorial-v1",
     ) -> None:
         super().__init__()
         self.width = PAGE_WIDTH
@@ -433,11 +474,15 @@ class CoverPage(Flowable):
         self.fonts = fonts
         self.styles = styles
         self.labels = LABELS[locale]
+        self.brand = brand
 
     def wrap(self, avail_width, avail_height):
         return avail_width, avail_height
 
     def draw(self):
+        if self.brand == "softwarehut":
+            self.draw_softwarehut_cover()
+            return
         canvas = self.canv
         origin_x = -self._frame._leftPadding
         origin_y = -self._frame._bottomPadding
@@ -516,6 +561,40 @@ class CoverPage(Flowable):
         canvas.drawRightString(origin_x + PAGE_WIDTH - 39, 42 + origin_y, self.confidentiality)
         canvas.restoreState()
 
+    def draw_softwarehut_cover(self):
+        canvas = self.canv
+        canvas.saveState()
+        canvas.setFillColor(colors.white)
+        canvas.rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT, stroke=0, fill=1)
+        client = Paragraph(inline_markup(self.client, self.fonts), self.styles["cover_title"])
+        _, height = client.wrap(PAGE_WIDTH - 78, 100)
+        client.drawOn(canvas, 39, PAGE_HEIGHT - 32 - height)
+        if self.hero:
+            draw_cover_image(canvas, self.hero, 0, 365, PAGE_WIDTH, 345)
+        else:
+            canvas.setFillColor(PALE_GREEN)
+            canvas.rect(0, 365, PAGE_WIDTH, 345, fill=1, stroke=0)
+        label = Paragraph(self.labels["cover"], self.styles["cover_label"])
+        label.wrapOn(canvas, 480, 30)
+        label.drawOn(canvas, 39, 332)
+        title = Paragraph(inline_markup(self.title, self.fonts), self.styles["cover_title"])
+        _, height = title.wrap(510, 100)
+        title.drawOn(canvas, 39, 307 - height)
+        subtitle = Paragraph(
+            inline_markup(self.subtitle, self.fonts), self.styles["cover_subtitle"]
+        )
+        _, subtitle_height = subtitle.wrap(500, 60)
+        subtitle.drawOn(canvas, 39, 282 - height - subtitle_height)
+        canvas.setFont(self.fonts["sans"], 8)
+        canvas.setFillColor(MUTED)
+        canvas.drawString(
+            39, 98, f"{self.date} | {self.labels['version']} {self.version} | SoftwareHut"
+        )
+        canvas.setFont(self.fonts["sans"], 7)
+        canvas.drawString(39, 81, self.confidentiality)
+        canvas.restoreState()
+        draw_brand_footer(canvas, self.fonts, self.date, self.version, 1)
+
 
 class AuditDocTemplate(BaseDocTemplate):
     def __init__(
@@ -526,10 +605,12 @@ class AuditDocTemplate(BaseDocTemplate):
         version: str,
         fonts: dict[str, str],
         locale: str = "pl",
+        brand: str = "editorial-v1",
         **kwargs,
     ):
         super().__init__(filename, pagesize=A4, **kwargs)
         self.client = client
+        self.brand = brand
         self.report_date = date
         self.version = version
         self.fonts = fonts
@@ -572,6 +653,11 @@ class AuditDocTemplate(BaseDocTemplate):
         canvas.setStrokeColor(GOLD)
         canvas.setLineWidth(0.6)
         canvas.line(18 * mm, PAGE_HEIGHT - 16 * mm, PAGE_WIDTH - 18 * mm, PAGE_HEIGHT - 16 * mm)
+
+        if self.brand == "softwarehut":
+            canvas.restoreState()
+            draw_brand_footer(canvas, self.fonts, self.report_date, self.version, doc.page)
+            return
 
         canvas.setFont(self.fonts["sans"], 6.4)
         canvas.setFillColor(MUTED)
@@ -824,7 +910,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--version", default="1.0")
     parser.add_argument("--audit-id", default="")
     parser.add_argument("--locale", choices=("pl", "en"), default="pl")
-    cover = parser.add_mutually_exclusive_group()
+    parser.add_argument("--brand", choices=("softwarehut", "editorial-v1"), default="softwarehut")
+    cover = parser.add_mutually_exclusive_group(required=True)
     cover.add_argument("--hero", type=Path)
     cover.add_argument("--no-hero-reason")
     parser.add_argument("--author")
@@ -846,6 +933,9 @@ def main() -> None:
         args.hero.resolve() if args.hero else args.input_markdown.resolve(),
     }:
         raise ValueError("output PDF must not replace an input")
+    if args.brand == "softwarehut" and not BRAND_LOGO.is_file():
+        raise ValueError("SoftwareHut brand logo is missing")
+    configure_brand(args.brand)
     markdown = args.input_markdown.read_text(encoding="utf-8")
     fonts = register_fonts()
     styles = make_styles(fonts)
@@ -860,6 +950,10 @@ def main() -> None:
         writer.add_metadata(
             {
                 "/ClientEditionTemplate": "editorial-v1",
+                "/ClientEditionBrand": args.brand,
+                "/ClientEditionBrandLogoSHA256": hashlib.sha256(BRAND_LOGO.read_bytes()).hexdigest()
+                if args.brand == "softwarehut"
+                else "none",
                 "/ClientEditionSourceSHA256": hashlib.sha256(
                     args.input_markdown.read_bytes()
                 ).hexdigest(),
@@ -873,6 +967,7 @@ def main() -> None:
                 "/ClientEditionAuditID": args.audit_id,
                 "/ClientEditionRenderOptions": json.dumps(
                     {
+                        "brand": args.brand,
                         "client": args.client,
                         "title": args.title,
                         "subtitle": args.subtitle or LABELS[args.locale]["subject"],
@@ -880,7 +975,12 @@ def main() -> None:
                         "version": args.version,
                         "locale": args.locale,
                         "audit-id": args.audit_id,
-                        "author": args.author or LABELS[args.locale]["author"],
+                        "author": args.author
+                        or (
+                            "SoftwareHut"
+                            if args.brand == "softwarehut"
+                            else LABELS[args.locale]["author"]
+                        ),
                         "confidentiality": args.confidentiality
                         or LABELS[args.locale]["confidentiality"],
                         **(
@@ -913,10 +1013,11 @@ def _render(args, markdown, fonts, styles, output):
         version=args.version,
         fonts=fonts,
         title=args.title,
-        author=args.author or labels["author"],
+        author=args.author or ("SoftwareHut" if args.brand == "softwarehut" else labels["author"]),
         subject=labels["subject"],
         creator="auditing-seo-geo-ai-search",
         locale=args.locale,
+        brand=args.brand,
         invariant=1,
     )
     cover = CoverPage(
@@ -930,6 +1031,7 @@ def _render(args, markdown, fonts, styles, output):
         fonts=fonts,
         styles=styles,
         locale=args.locale,
+        brand=args.brand,
     )
     story = [cover, NextPageTemplate("content"), PageBreak()]
     story.extend(

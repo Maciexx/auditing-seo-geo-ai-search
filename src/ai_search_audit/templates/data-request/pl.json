@@ -535,12 +535,14 @@
     },
     {
       "item_id": "google_search_generative_ai",
-      "title": "Wyświetlenia generatywnego AI Google Search",
+      "title": "Kliknięcia, wyświetlenia i CTR generatywnego AI Google Search",
       "source": "Google Search Console",
       "exact_report": "Generative AI performance report (Search)",
       "date_range": "Dostępny okres porównania; daty w Pacific Time (America/Los_Angeles)",
       "metrics": [
-        "Wyłącznie wyświetlenia"
+        "Kliknięcia",
+        "Wyświetlenia",
+        "CTR (kontrola; wyliczany z sum liczników)"
       ],
       "dimensions": [
         "Strona",
@@ -556,11 +558,11 @@
         "CSV",
         "XLSX"
       ],
-      "rationale": "Raportuje wyświetlenia AI Overviews i AI Mode zawarte również w Web; nie dodawać sum.",
+      "rationale": "Mierzy kliknięcia i wyświetlenia AI Search, już zawarte w Web; nie sumować tych wyników.",
       "export_instructions": [
         "Podaj właściwość, nazwę raportu, typ wyszukiwania, agregację, filtry, okres i ograniczenia eksportu.",
         "Zera w eksporcie mogą zastępować niedostępne ~ lub -. Dołącz kontekst interfejsu; niepewne zera normalizuj jako UNKNOWN bez punktów liczbowych.",
-        "Nie dopisuj kliknięć, CTR, pozycji ani zapytań AI na podstawie tego raportu."
+        "Dostarcz zgodne kliknięcia i wyświetlenia za pełne miesiące, z identycznymi filtrami i agregacją. CTR liczymy z sum, nigdy ze średniej procentów. Bez zapytań, pozycji i osobnych wyników powierzchni AI."
       ],
       "anonymization": "Przed przekazaniem eksportu należy usunąć wiersze zapytań lub stron zawierające dane osobowe.",
       "condition": "Opcjonalnie, jeśli raport istnieje; brak raportu lub zbyt mała liczba wyświetleń nie oznacza zera.",

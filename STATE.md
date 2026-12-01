@@ -1,13 +1,12 @@
-# Stan sesji
+# Stan projektu — 2026-12-01
 
-- Data: 2026-11-09
-- Agent: Codex
-- Gałąź: codex/google-search-guidance
-- Zadanie: wdrożenie dokumentacji Google Search SEO/AI w skillu i silniku 0.4.0.
-- Zakres: dowody uczestnictwa AI, wyświetlenia generatywne GSC, kontrola podglądów, obserwacje struktury treści bez oceny cytowalności.
-- Kompatybilność: historyczne szablony raportów i katalogi zapytań zachowane; stary syntetyczny pakiet 0.3.0 zweryfikowany bez zmian.
-- Instalacja: wspólny skill Codex/Claude wskazuje bieżący projekt; lokalne środowisko zawiera wheel 0.4.0.
-- Walidacja: 4287 testów zaliczonych w partiach, 2 opcjonalne pominięte; lint, mypy, walidacja skilla, pakowania i granic publikacji zaliczone.
-- Następny krok: przegląd draft PR do master; nie przełączać checkoutu używanego przez zainstalowany skill.
-- Blokery: brak; dwa opcjonalne testy Docker/Chromium wymagają osobnego włączenia.
-- Dokumentacja: references/google-search.md oraz przegląd i mapa luk z 2026-11-09.
+- Agent: Codex; gałąź codex/google-ai-clicks-ctr.
+- Zadanie: aktualny skill SoftwareHut i rozszerzenie Google Search AI o kliknięcia i CTR.
+- CTR wyliczany z zgodnych sum; walidacja źródeł, braków i zer; porównania pełnych miesięcy.
+- Szablony i instrukcje PL/EN zaktualizowane; branding i protokół pomiarów w tej wersji.
+- Testy: 702 passed; Ruff, mypy (61 plików), validate_skill i granica publikacji OK.
+- Bezpieczeństwo: Semgrep 229 reguł / 230 plików; 11 trafień przejrzanych, bez wyciszeń; Gitleaks drzewo bez wycieków.
+- Następny krok: skan historii commitu, push gałęzi i PR do codex/google-search-guidance.
+- Bez danych klienta, raportów, sekretów i lokalnych notatek w publikacji.
+- Poprzednie lokalne decyzje i notatki zachowane w aktywnym checkoutcie; nie są częścią tego zadania.
+- Do decyzji Macieja: scalenie po przeglądzie PR; master pozostaje bez zmian.

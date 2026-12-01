@@ -75,7 +75,8 @@ def _verify_editorial_render(
     }
     if (
         not isinstance(options, dict)
-        or set(options) not in (fields, fields | {"observation-projection-version"})
+        or not fields <= set(options) <= fields | {"observation-projection-version", "brand"}
+        or options.get("brand", "editorial-v1") not in {"softwarehut", "editorial-v1"}
         or options.get("observation-projection-version", "1.1.0") != "1.1.0"
         or any(not isinstance(value, str) or len(value) > 2000 for value in options.values())
     ):
@@ -300,7 +301,9 @@ def finalize_client_report(
         for page in pdf.pages
     ):
         raise ValueError("editorial PDF must use A4 portrait pages")
-    if bool(pdf.pages[0].images) != (hero is not None):
+    brand = metadata.get("/ClientEditionBrand", "editorial-v1")
+    expected_images = int(hero is not None) + int(brand == "softwarehut")
+    if len(pdf.pages[0].images) != expected_images:
         raise ValueError("cover image is missing or contradicts the declared cover choice")
     if observation_fragment is not None:
         render_options = json.loads(str(metadata.get("/ClientEditionRenderOptions", "null")))
@@ -364,6 +367,8 @@ def finalize_client_report(
         "hero_source": hero_source,
         "no_hero_reason": no_hero_reason,
         "renderer_sha256": metadata.get("/ClientEditionRendererSHA256"),
+        "brand": brand,
+        "brand_logo_sha256": metadata.get("/ClientEditionBrandLogoSHA256"),
         "artifacts": {
             name: {"sha256": _digest(data), "bytes": len(data)} for name, data in files.items()
         },

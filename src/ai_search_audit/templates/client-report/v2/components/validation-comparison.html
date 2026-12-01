@@ -69,7 +69,7 @@
             </td>
             <td>
               {% if metric.absolute_delta is not none %}
-                {{ metric.absolute_delta }} {{ metric.unit }}
+                {{ metric.absolute_delta }} {{ t.percentage_points if metric.metric == "gsc.generative_ai.ctr" else metric.unit }}
                 {% if metric.relative_delta_percent is not none %}
                   ({{ '%.1f' | format(metric.relative_delta_percent) }}%)
                 {% endif %}
