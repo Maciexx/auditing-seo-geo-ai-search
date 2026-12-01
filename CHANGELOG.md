@@ -74,3 +74,14 @@
 - Include the updated repeated-trial measurement protocol.
 - Default client PDFs to SoftwareHut branding, approved contact details and a verified
   client-site cover image; package the logo and validate branded finalization.
+
+## 2026-12-01 — Knowledge registry refresh (2026.12.01)
+
+- Refreshed expired 90-day TTL rules (`openai-oai-searchbot-001`, `anthropic-crawler-001`,
+  `perplexity-bots-001`, `google-ai-features-001`, `experimental-llms-txt-001`,
+  `experimental-ai-files-001`) and aligned `google-generative-report-001` with clicks + derived CTR.
+- Added `ChatGPT-User` (`openai-crawler-ips-001`), `Google-Agent` (`google-agent-001` with
+  `/static/crawling/ipranges/` endpoints), and `bing-ai-performance-001` (Bing Webmaster Tools
+  AI Performance directional metrics and `bingbot.json`).
+- Added regression check guaranteeing every rule in `knowledge/` resolves to `CURRENT` on
+  `registry.verified_date`.

@@ -9,6 +9,16 @@ rules:
     review_interval_days: 180
     confidence: 0.98
     scoring_weight: 1
+  - rule_id: bing-ai-performance-001
+    vendor: microsoft-bing
+    statement: Bing Webmaster Tools AI Performance reports directional, sample-based Copilot and Bing AI grounding citations (Total Citations, Average Cited Pages, Grounding Queries, Citation Share) and Bing publishes official IP ranges via bingbot.json; do not equate directional samples with exhaustive logs or Google Search metrics.
+    source_url: https://blogs.bing.com/webmaster/
+    source_type: official_vendor_documentation
+    evidence_level: A
+    verified_at: 2026-12-01
+    review_interval_days: 90
+    confidence: 0.9
+    scoring_weight: 0
 crawler_products:
   - identifier: microsoft-search
     token: Bingbot

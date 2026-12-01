@@ -25,7 +25,7 @@ rules:
     source_url: https://developers.google.com/search/docs/appearance/ai-features
     source_type: official_vendor_documentation
     evidence_level: A
-    verified_at: 2026-08-11
+    verified_at: 2026-12-01
     review_interval_days: 90
     confidence: 0.9
     scoring_weight: 0.5
@@ -52,11 +52,11 @@ rules:
     scoring_weight: 0
   - rule_id: google-generative-report-001
     vendor: google-search
-    statement: Generative AI impressions are separately reported in PT by text or multimodal search and property or page aggregation, overlap general Web and may contain exported unavailable values as zeros.
+    statement: Generative AI impressions, clicks and derived CTR (100 * sum(clicks) / sum(impressions)) are separately reported in PT by text or multimodal search and property or page aggregation, overlap general Web (never sum totals) and may contain exported unavailable values (~/-) as zeros.
     source_url: https://support.google.com/webmasters/answer/16984139
     source_type: official_vendor_documentation
     evidence_level: A
-    verified_at: 2026-11-09
+    verified_at: 2026-12-01
     review_interval_days: 90
     confidence: 0.99
     scoring_weight: 0
@@ -80,6 +80,16 @@ rules:
     review_interval_days: 90
     confidence: 0.99
     scoring_weight: 0
+  - rule_id: google-agent-001
+    vendor: google-search
+    statement: Google distinguishes user-triggered fetchers and Google-Agent from common search crawlers and publishes official IP range JSON files under /static/crawling/ipranges/ (common-crawlers.json, special-crawlers.json, user-triggered-fetchers.json).
+    source_url: https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers
+    source_type: official_vendor_documentation
+    evidence_level: A
+    verified_at: 2026-12-01
+    review_interval_days: 90
+    confidence: 0.95
+    scoring_weight: 0
 crawler_products:
   - identifier: google-search
     token: Googlebot
@@ -89,3 +99,11 @@ crawler_products:
     robots_txt_respected: true
     source_rule: robots-rfc9309-001
     verified_at: 2026-08-11
+  - identifier: google-user-agent
+    token: Google-Agent
+    vendor: google-search
+    purpose: user_fetch
+    control_type: request_user_agent
+    robots_txt_respected: false
+    source_rule: google-agent-001
+    verified_at: 2026-12-01
