@@ -373,3 +373,34 @@ def test_manifest_version_alias_cannot_override_canonical_bundle_version(prepare
     with pytest.raises(ValueError, match="canonical"):
         finalize(args)
     assert not (root / "reports").exists()
+
+
+@pytest.mark.parametrize("typographic", [False, True])
+def test_softwarehut_brand_finalizes_with_logo_distinct_from_client_image(prepared, typographic):
+    root, _, args = prepared
+    pdf = PdfReader(args["pdf_path"])
+    options = json.loads(pdf.metadata["/ClientEditionRenderOptions"])
+    options["brand"] = "softwarehut"
+    command = [
+        sys.executable,
+        str(Path(__file__).parents[1] / "scripts/render_client_pdf.py"),
+        str(args["markdown_path"]),
+        str(args["pdf_path"]),
+    ]
+    for key, value in options.items():
+        command.extend([f"--{key}", value])
+    if typographic:
+        args.pop("hero_path")
+        args.pop("hero_source")
+        args["no_hero_reason"] = "Explicit user request for typographic cover"
+        command.extend(["--no-hero-reason", args["no_hero_reason"]])
+    else:
+        command.extend(["--hero", str(args["hero_path"])])
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    args["reviewed_pdf_sha256"] = digest(args["pdf_path"])
+    destination = finalize(args)
+    record = json.loads((destination / "delivery.json").read_text())
+    assert record["brand"] == "softwarehut"
+    assert len(record["brand_logo_sha256"]) == 64
+    assert (destination / "client-report.pdf").read_bytes() == args["pdf_path"].read_bytes()

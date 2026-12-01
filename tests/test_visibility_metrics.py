@@ -973,3 +973,327 @@ def test_metric_point_bound_accepts_512_and_rejects_513() -> None:
             **common,
             points=(*points, VisibilityMetricPoint(period_start=date(2020, 1, 2), value=1)),
         )
+
+
+def test_generative_impressions_require_report_identity_and_verified_zeros():
+    source = _source(
+        "gsc", VisibilitySource.GOOGLE_SEARCH_CONSOLE, report_type="generative-ai-performance"
+    )
+    metadata = (
+        "search_type=web_text",
+        "timezone=America/Los_Angeles",
+        "gsc_property=sc-domain:example.com",
+        "report_scope=property",
+        "zero_semantics=observed",
+    )
+    series = _series(
+        source_id="gsc",
+        metric="gsc.generative_ai.impressions",
+        unit="impressions",
+        filters=metadata,
+    )
+    assert aggregate_series(series, source=source).value == 0
+    with pytest.raises(ValueError, match="report"):
+        aggregate_series(series, source=source.model_copy(update={"report_type": "search-results"}))
+    with pytest.raises(ValueError, match="zero"):
+        aggregate_series(series.model_copy(update={"filters": metadata[:-1]}), source=source)
+    with pytest.raises(ValueError, match="separate|generative"):
+        aggregate_series(
+            series.model_copy(
+                update={"metric": "gsc.impressions", "filters": ("search_type=web",)}
+            ),
+            source=source,
+        )
+
+
+@pytest.mark.parametrize("search_type", ["web_text", "web_multimodal"])
+def test_generative_missing_values_stay_unknown(search_type):
+    source = _source(
+        "gsc", VisibilitySource.GOOGLE_SEARCH_CONSOLE, report_type="generative-ai-performance"
+    )
+    series = _series(
+        source_id="gsc",
+        metric="gsc.generative_ai.impressions",
+        unit="impressions",
+        state=DataState.UNKNOWN,
+        coverage=0.0,
+        confidence=0.0,
+        points=(),
+        filters=(
+            f"search_type={search_type}",
+            "timezone=America/Los_Angeles",
+            "gsc_property=sc-domain:example.com",
+            "report_scope=page",
+        ),
+    )
+    result = aggregate_series(series, source=source)
+    assert result.value is None and not result.points
+
+
+def test_generative_snapshot_revalidates_report_identity_and_comparison_scope():
+    from ai_search_audit.comparisons import ComparisonLimitation, compare_visibility
+
+    source = _source(
+        "gsc", VisibilitySource.GOOGLE_SEARCH_CONSOLE, report_type="generative-ai-performance"
+    )
+
+    def snapshot(search_type="web_text", scope="property", prop="sc-domain:example.com"):
+        metric = aggregate_series(
+            _series(
+                source_id="gsc",
+                metric="gsc.generative_ai.impressions",
+                unit="impressions",
+                filters=(
+                    f"search_type={search_type}",
+                    "timezone=America/Los_Angeles",
+                    f"gsc_property={prop}",
+                    f"report_scope={scope}",
+                    "zero_semantics=observed",
+                ),
+            ),
+            source=source,
+        )
+        return VisibilitySnapshot(
+            project_id="example",
+            canonical_domain="example.com",
+            processed_at=NOW,
+            deleted_at=NOW,
+            metrics=(metric,),
+            sources=(source,),
+        )
+
+    baseline = snapshot()
+    assert VisibilitySnapshot.model_validate_json(baseline.model_dump_json()) == baseline
+    forged = baseline.model_dump(mode="json")
+    forged["sources"][0]["report_type"] = "search-results"
+    forged["metrics"][0]["definitions"][0] = "report_type=search-results"
+    with pytest.raises(ValueError, match="generative"):
+        VisibilitySnapshot.model_validate(forged)
+    for follow_up in (
+        snapshot("web_multimodal"),
+        snapshot(scope="page"),
+        snapshot(prop="https://example.com/news/"),
+    ):
+        comparison = compare_visibility(baseline, follow_up)
+        assert ComparisonLimitation.DEFINITION_FILTER_MISMATCH in comparison.metrics[0].limitations
+        assert comparison.metrics[0].absolute_delta is None
+
+
+def test_generative_impressions_require_exact_property_and_reject_surface_claims():
+    source = _source(
+        "gsc", VisibilitySource.GOOGLE_SEARCH_CONSOLE, report_type="generative-ai-performance"
+    )
+    filters = (
+        "search_type=web_text",
+        "timezone=America/Los_Angeles",
+        "report_scope=property",
+        "zero_semantics=observed",
+    )
+
+    def series(extra=()):
+        return _series(
+            source_id="gsc",
+            metric="gsc.generative_ai.impressions",
+            unit="impressions",
+            filters=filters + extra,
+        )
+
+    with pytest.raises(ValueError, match="property"):
+        aggregate_series(series(), source=source)
+    for surface in ("surface=AI Mode", "surface=AIO", "search_appearance=AI Overviews"):
+        with pytest.raises(ValueError, match="surface"):
+            aggregate_series(series(("gsc_property=sc-domain:example.com", surface)), source=source)
+    metric = aggregate_series(series(("gsc_property=https://example.com/news/",)), source=source)
+    assert "gsc_property=https://example.com/news/" in metric.definitions
+    snapshot = VisibilitySnapshot(
+        project_id="example",
+        canonical_domain="example.com",
+        processed_at=NOW,
+        deleted_at=NOW,
+        metrics=(metric,),
+        sources=(source,),
+    )
+    forged = snapshot.model_dump(mode="json")
+    forged["metrics"][0]["definitions"].append("surface=AI Mode")
+    with pytest.raises(ValueError, match="surface"):
+        VisibilitySnapshot.model_validate(forged)
+    forged = snapshot.model_dump(mode="json")
+    definitions = forged["metrics"][0]["definitions"]
+    definitions[definitions.index("gsc_property=https://example.com/news/")] = (
+        "gsc_property=sc-domain:other.example"
+    )
+    with pytest.raises(ValueError, match="property"):
+        VisibilitySnapshot.model_validate(forged)
+
+
+def _ai_counts(click_values=(1, 90, 0), impression_values=(10, 990, 0), **overrides):
+    source = _source(
+        "gsc", VisibilitySource.GOOGLE_SEARCH_CONSOLE, report_type="generative-ai-performance"
+    )
+    filters = (
+        "gsc_property=sc-domain:example.com",
+        "search_type=web_text",
+        "timezone=America/Los_Angeles",
+        "report_scope=property",
+        "zero_semantics=observed",
+    )
+    metrics = []
+    for name, values in (("clicks", click_values), ("impressions", impression_values)):
+        metrics.append(
+            aggregate_series(
+                _series(
+                    source_id="gsc",
+                    metric_id="ai-" + name,
+                    metric="gsc.generative_ai." + name,
+                    unit=name,
+                    filters=filters,
+                    points=tuple(
+                        VisibilityMetricPoint(period_start=date(2026, 6 + i, 1), value=v)
+                        for i, v in enumerate(values)
+                    ),
+                    **overrides,
+                ),
+                source=source,
+            )
+        )
+    return source, tuple(metrics)
+
+
+def test_ai_ctr_uses_matching_totals_and_revalidates_saved_values():
+    from ai_search_audit.reports import build_measurement_report_section
+    from ai_search_audit.visibility_metrics import derive_generative_ctr
+
+    source, metrics = _ai_counts()
+    ctr = derive_generative_ctr(metrics[0], metrics)
+    assert ctr.value == pytest.approx(9.1)  # not mean(10%, 90/990%, 0%)
+    snapshot = VisibilitySnapshot(
+        project_id="example",
+        canonical_domain="example.com",
+        processed_at=NOW,
+        deleted_at=NOW,
+        sources=(source,),
+        metrics=(*metrics, ctr),
+    )
+    assert VisibilitySnapshot.model_validate_json(snapshot.model_dump_json()) == snapshot
+    assert build_measurement_report_section(snapshot).metrics[-1].value == pytest.approx(9.1)
+    forged = snapshot.model_dump(mode="json")
+    forged["metrics"][-1]["value"] = 50
+    forged["metrics"][-1]["points"][0]["value"] = 50
+    with pytest.raises(ValueError, match="CTR"):
+        VisibilitySnapshot.model_validate(forged)
+    with pytest.raises(ValueError, match="derived"):
+        aggregate_series(
+            _series(metric="gsc.generative_ai.ctr", source_id="gsc", unit="percent"), source=source
+        )
+
+
+@pytest.mark.parametrize("case", ["zero", "missing", "filter", "period", "coverage", "unknown"])
+def test_ai_ctr_incompatible_or_zero_denominator_is_unknown(case):
+    from ai_search_audit.visibility_metrics import derive_generative_ctr
+
+    _, metrics = _ai_counts((0, 0, 0), (0, 0, 0)) if case == "zero" else _ai_counts()
+    clicks, impressions = metrics
+    if case == "missing":
+        metrics = (clicks,)
+    elif case == "filter":
+        metrics = (clicks, impressions.model_copy(update={"segments": ("country=PL",)}))
+    elif case == "period":
+        metrics = (clicks, impressions.model_copy(update={"points": impressions.points[:-1]}))
+    elif case == "coverage":
+        metrics = (clicks, impressions.model_copy(update={"coverage": 0.5}))
+    elif case == "unknown":
+        metrics = (clicks, impressions.model_copy(update={"state": DataState.UNKNOWN}))
+    ctr = derive_generative_ctr(clicks, metrics)
+    assert ctr.state is DataState.UNKNOWN and ctr.value is None and not ctr.points
+
+
+def test_ai_ctr_rejects_ambiguous_counts_and_preserves_partial_state():
+    from ai_search_audit.visibility_metrics import derive_generative_ctr
+
+    _, metrics = _ai_counts(coverage=0.5, state=DataState.PARTIAL)
+    assert derive_generative_ctr(metrics[0], metrics).state is DataState.PARTIAL
+    with pytest.raises(ValueError, match="ambiguous"):
+        derive_generative_ctr(metrics[0], (*metrics, metrics[1]))
+    _, excessive = _ai_counts((11, 0, 0))
+    with pytest.raises(ValueError, match="exceed"):
+        derive_generative_ctr(excessive[0], excessive)
+
+
+def test_ai_clicks_keep_zero_and_report_protections():
+    source, metrics = _ai_counts()
+    series = _series(
+        metric="gsc.generative_ai.clicks",
+        source_id="gsc",
+        unit="clicks",
+        filters=metrics[0].definitions[3:],
+    )
+    assert aggregate_series(series, source=source).value == 0
+    with pytest.raises(ValueError, match="zero"):
+        aggregate_series(series.model_copy(update={"filters": series.filters[:-1]}), source=source)
+    with pytest.raises(ValueError, match="report"):
+        aggregate_series(series, source=source.model_copy(update={"report_type": "search-results"}))
+
+
+def test_ai_intake_derives_ctr_and_compares_only_equivalent_windows():
+    from ai_search_audit.comparisons import compare_visibility
+
+    source, counts = _ai_counts()
+    collected = datetime(2026, 12, 1, tzinfo=UTC)
+    source = source.model_copy(update={"processed_at": collected, "deleted_at": collected})
+    series = tuple(
+        _series(
+            source_id="gsc",
+            metric_id=m.metric_id,
+            metric=m.metric,
+            unit=m.unit,
+            filters=m.definitions[3:],
+            points=m.points,
+        )
+        for m in counts
+    )
+    processed = ProcessedIntake(
+        project_id="example",
+        canonical_domain="example.com",
+        processed_at=collected,
+        deleted_at=collected,
+        sources=(source,),
+        metric_series=series,
+    )
+    baseline = build_visibility_snapshot(processed)
+    assert len(baseline.metrics) == 3
+    later_source = source.model_copy(
+        update={"date_range": DateRange(start=date(2026, 9, 1), end=date(2026, 11, 30))}
+    )
+    later_series = tuple(
+        s.model_copy(
+            update={
+                "points": tuple(
+                    p.model_copy(
+                        update={
+                            "period_start": date(2026, p.period_start.month + 3, 1),
+                            "value": p.value * (2 if s.unit == "clicks" else 1),
+                        }
+                    )
+                    for p in s.points
+                )
+            }
+        )
+        for s in series
+    )
+    follow_up = build_visibility_snapshot(
+        processed.model_copy(update={"sources": (later_source,), "metric_series": later_series})
+    )
+    compared = compare_visibility(baseline, follow_up)
+    ctr = next(m for m in compared.metrics if m.metric == "gsc.generative_ai.ctr")
+    assert ctr.absolute_delta == pytest.approx(9.1)
+    assert ctr.relative_delta_percent == pytest.approx(100)
+    changed = tuple(
+        s.model_copy(
+            update={"filters": tuple(f.replace("web_text", "web_multimodal") for f in s.filters)}
+        )
+        for s in later_series
+    )
+    incompatible = build_visibility_snapshot(
+        processed.model_copy(update={"sources": (later_source,), "metric_series": changed})
+    )
+    assert all(m.absolute_delta is None for m in compare_visibility(baseline, incompatible).metrics)

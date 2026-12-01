@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -137,6 +138,22 @@ class VisibilitySnapshot(FrozenVisibilityModel):
         for metric in self.metrics:
             source = sources[metric.source_ids[0]]
             _validate_metric_source_binding(metric, source)
+            if metric.metric.startswith("gsc.generative_ai."):
+                host = _generative_property_host((*metric.definitions[3:], *metric.segments))
+                if host != self.canonical_domain:
+                    raise ValueError("generative AI property must match snapshot canonical domain")
+        for metric in self.metrics:
+            if metric.metric == "gsc.generative_ai.ctr":
+                candidates = [
+                    m
+                    for m in self.metrics
+                    if m.metric == "gsc.generative_ai.clicks"
+                    and metric.metric_id == "ctr-" + m.metric_id
+                ]
+                if len(candidates) != 1 or metric != derive_generative_ctr(
+                    candidates[0], self.metrics
+                ):
+                    raise ValueError("CTR must match its source clicks and impressions")
         return self
 
 
@@ -180,6 +197,19 @@ LATEST_MONTHLY = (AggregationMode.LATEST, MetricCadence.MONTHLY)
 LATEST_POINT = (AggregationMode.LATEST, MetricCadence.POINT_IN_TIME)
 
 _CATALOG: dict[str, MetricDefinition] = {
+    "gsc.generative_ai.impressions": _definition(
+        VisibilitySource.GOOGLE_SEARCH_CONSOLE, {"impressions"}, *SUM_MONTHLY
+    ),
+    "gsc.generative_ai.clicks": _definition(
+        VisibilitySource.GOOGLE_SEARCH_CONSOLE, {"clicks"}, *SUM_MONTHLY
+    ),
+    "gsc.generative_ai.ctr": _definition(
+        VisibilitySource.GOOGLE_SEARCH_CONSOLE,
+        {"percent"},
+        AggregationMode.LATEST,
+        MetricCadence.WINDOW,
+        ValueKind.PERCENT,
+    ),
     "gsc.impressions": _definition(
         VisibilitySource.GOOGLE_SEARCH_CONSOLE, {"impressions"}, *SUM_MONTHLY
     ),
@@ -408,6 +438,76 @@ def _validate_platform_provenance(
                 raise ValueError("Organic Search metadata cannot assert an AI observation")
 
 
+def _generative_property_host(labels: tuple[str, ...]) -> str:
+    properties = []
+    for label in labels:
+        parts = re.split(r"[:=]", label, maxsplit=1)
+        if len(parts) == 2 and _canonical_label(parts[0]) == "gsc_property":
+            properties.append(parts[1].strip())
+    if len(properties) != 1:
+        raise ValueError("generative AI report requires exactly one explicit gsc_property")
+    prop = properties[0]
+    if prop.startswith("sc-domain:"):
+        host = prop.removeprefix("sc-domain:")
+        if host and host == normalize_canonical_domain(host) and "/" not in host:
+            return host
+    else:
+        parsed = urlsplit(prop)
+        if (
+            parsed.scheme in {"https", "http"}
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+            and not parsed.query
+            and not parsed.fragment
+        ):
+            return parsed.hostname
+    raise ValueError("gsc_property must be an exact sc-domain property or HTTP URL-prefix property")
+
+
+def _validate_generative_report(
+    metric_name: str,
+    labels: tuple[str, ...],
+    report_type: str,
+    points: tuple[VisibilityMetricPoint, ...],
+) -> None:
+    """Keep Search AI metrics separate from Web; export zeros can mean unavailable."""
+    is_report = report_type == "generative-ai-performance"
+    is_metric = metric_name.startswith("gsc.generative_ai.")
+    if is_report != is_metric:
+        raise ValueError("generative AI report requires its separate AI metric")
+    if not is_metric:
+        return
+    _generative_property_host(labels)
+    for label in labels:
+        parts = re.split(r"[:=]", label, maxsplit=1)
+        key = _canonical_label(parts[0])
+        if (
+            "surface" in canonical_metadata_tokens(key)
+            or key == "search_appearance"
+            or (
+                key not in {"gsc_property", "page", "page_url", "url"}
+                and _contains_ai_search_alias(label)
+            )
+        ):
+            raise ValueError("generative AI report does not support separate AI surface claims")
+    if any(set(canonical_metadata_tokens(label)) & {"query", "queries"} for label in labels):
+        raise ValueError("generative AI report does not support query dimensions")
+    values = _key_values(labels)
+    required = {
+        "search_type": {"web_text", "web_multimodal"},
+        "timezone": {"america_los_angeles"},
+        "report_scope": {"property", "page"},
+    }
+    for key, allowed in required.items():
+        actual = values.get(key, set())
+        if len(actual) != 1 or not actual.issubset(allowed):
+            raise ValueError(f"generative AI report requires explicit {key}")
+    if metric_name != "gsc.generative_ai.ctr" and any(point.value == 0 for point in points):
+        if values.get("zero_semantics") != {"observed"}:
+            raise ValueError("export zero requires observed zero semantics; otherwise use UNKNOWN")
+
+
 def _contains_ai_search_alias(label: str) -> bool:
     tokens = canonical_metadata_tokens(label)
     token_set = set(tokens)
@@ -429,6 +529,8 @@ def validate_series_definition(
 ) -> str:
     """Resolve one exact catalog key and reject out-of-scope measurements."""
     metric_name = _ALIASES.get((platform, series.metric), series.metric)
+    if metric_name == "gsc.generative_ai.ctr":
+        raise ValueError("CTR is derived from clicks and impressions; do not import percentages")
     definition = _CATALOG.get(metric_name)
     if definition is None:
         raise ValueError(f"metric is not an allowlisted visibility metric: {series.metric}")
@@ -615,6 +717,7 @@ def _validate_metric_source_binding(
         retained_labels,
         segment_label=metric.segments[0] if metric.segments else None,
     )
+    _validate_generative_report(metric.metric, retained_labels, source.report_type, metric.points)
     if metric.points:
         _validate_source_window(metric.points, definition, source)
         _validate_monthly_temporal_coverage(
@@ -635,6 +738,9 @@ def aggregate_series(
         series,
         platform=source.platform,
         source_filters=source.filters,
+    )
+    _validate_generative_report(
+        metric_name, _metadata_items(source.filters, series), source.report_type, series.points
     )
     definition = _CATALOG[metric_name]
     if source.source_id != series.source_id:
@@ -680,6 +786,77 @@ def aggregate_series(
     )
 
 
+def derive_generative_ctr(
+    clicks: VisibilityMetric, metrics: tuple[VisibilityMetric, ...]
+) -> VisibilityMetric:
+    """Derive a window ratio from matching counts, never average row percentages."""
+    candidates = [
+        m
+        for m in metrics
+        if m.metric == "gsc.generative_ai.impressions"
+        and m.source_ids == clicks.source_ids
+        and m.definitions[3:] == clicks.definitions[3:]
+        and m.segments == clicks.segments
+    ]
+    if len(candidates) > 1:
+        raise ValueError("ambiguous impressions series for CTR")
+    impressions = candidates[0] if candidates else None
+    numeric = {DataState.AVAILABLE, DataState.PARTIAL}
+    compatible = (
+        impressions is not None
+        and clicks.state in numeric
+        and impressions.state in numeric
+        and clicks.window == impressions.window
+        and clicks.coverage == impressions.coverage
+        and tuple((p.period_start, p.period_end) for p in clicks.points)
+        == tuple((p.period_start, p.period_end) for p in impressions.points)
+    )
+    value = None
+    state = DataState.UNKNOWN
+    coverage = confidence = 0.0
+    points: tuple[VisibilityMetricPoint, ...] = ()
+    window = None
+    if compatible and impressions is not None:
+        assert clicks.value is not None and impressions.value is not None
+        if any(c.value > i.value for c, i in zip(clicks.points, impressions.points, strict=True)):
+            raise ValueError("AI clicks cannot exceed matching impressions")
+        if impressions.value > 0:
+            value = clicks.value / impressions.value * 100
+            state = (
+                DataState.AVAILABLE
+                if clicks.state is impressions.state is DataState.AVAILABLE
+                else DataState.PARTIAL
+            )
+            coverage = min(clicks.coverage, impressions.coverage)
+            confidence = min(clicks.confidence, impressions.confidence)
+            window = clicks.window
+            assert window is not None
+            points = (
+                VisibilityMetricPoint(
+                    period_start=window.start, period_end=window.end, value=value
+                ),
+            )
+    return VisibilityMetric(
+        metric_id="ctr-" + clicks.metric_id,
+        metric="gsc.generative_ai.ctr",
+        unit="percent",
+        state=state,
+        value=value,
+        coverage=coverage,
+        confidence=confidence,
+        source_ids=clicks.source_ids,
+        window=window,
+        segments=clicks.segments,
+        definitions=(
+            clicks.definitions[0],
+            "aggregation=latest",
+            "cadence=window",
+            *clicks.definitions[3:],
+        ),
+        points=points,
+    )
+
+
 def build_visibility_snapshot(processed: ProcessedIntake) -> VisibilitySnapshot:
     """Build the immutable normalized aggregate retained after raw deletion."""
     if not processed.metric_series or processed.owner_facts or processed.cited_examples:
@@ -688,6 +865,9 @@ def build_visibility_snapshot(processed: ProcessedIntake) -> VisibilitySnapshot:
     metrics = tuple(
         aggregate_series(series, source=sources[series.source_id])
         for series in processed.metric_series
+    )
+    metrics += tuple(
+        derive_generative_ctr(m, metrics) for m in metrics if m.metric == "gsc.generative_ai.clicks"
     )
     return VisibilitySnapshot(
         project_id=processed.project_id,

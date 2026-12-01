@@ -535,7 +535,9 @@ def _metric_comparison(
         baseline.window,
         follow_up.window,
         seasonal=seasonal,
-        monthly="cadence=monthly" in baseline.definitions,
+        monthly=(
+            "cadence=monthly" in baseline.definitions or baseline.metric == "gsc.generative_ai.ctr"
+        ),
     )
     if not windows_match:
         limitations.append(ComparisonLimitation.WINDOW_MISMATCH)
